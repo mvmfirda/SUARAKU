@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Suara Nusantara – Text to Speech</title>
+<style>
+  :root {
+    --bg: #f5f3ef; --card: #ffffff; --ink: #1f2328; --muted: #6b6f76; --line: #e4e0d8;
+    --accent: #c2410c; --accent-ink: #ffffff; --accent-soft: #fff1e8; --err: #b91c1c;
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16171a; --card:#1f2125; --ink:#ececec; --muted:#9a9ea6; --line:#2f3238;
+            --accent:#fb923c; --accent-ink:#1a1a1a; --accent-soft:#3a2518; --err:#f87171; }
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.5; }
+  header { max-width: 1180px; margin: 0 auto; padding: 28px 20px 8px; }
+  header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -.01em; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px 20px 40px;
+         display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+          box-shadow: var(--shadow); padding: 18px; }
+  .narasi { display:flex; flex-direction:column; }
+  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+       margin: 0 0 10px; font-weight: 600; }
+  label.field { display:block; font-weight: 600; font-size: .92rem; margin: 16px 0 6px; }
+  textarea { flex: 1; width: 100%; min-height: 360px; resize: vertical; padding: 14px; font: inherit; font-size: 1rem;
+             color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 10px; }
+  textarea:focus, select:focus, button:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  .toolbar { display:flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .stats { margin-left: auto; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+  select { width: 100%; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--card);
+           border: 1px solid var(--line); border-radius: 10px; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+           background: var(--card); color: var(--ink); padding: 8px 12px; min-height: 40px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .ghost { font-size: .88rem; padding: 6px 10px; }
+  .seg, .emos { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opt { text-align: left; padding: 10px 12px; display:flex; flex-direction: column; gap: 2px; }
+  .opt small { color: var(--muted); font-size: .8rem; }
+  .opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .range { display:grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .range output { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .85rem; min-width: 48px; text-align: right; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .primary { width: 100%; margin-top: 18px; padding: 13px; font-weight: 700; font-size: 1rem;
+             background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .hint { color: var(--muted); font-size: .8rem; margin-top: 6px; text-align: center; }
+  .progress { margin-top: 14px; display:none; }
+  .progress.show { display:block; }
+  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .progress .row { display:flex; justify-content: space-between; align-items:center; gap: 8px; margin-top: 6px; font-size: .85rem; color: var(--muted); }
+  .output { grid-column: 1 / -1; display:none; }
+  .output.show { display:block; }
+  audio { width: 100%; margin-top: 4px; }
+  .out-row { display:flex; flex-wrap: wrap; gap: 10px; align-items:center; margin-top: 12px; }
+  .meta { color: var(--muted); font-size: .88rem; }
+  a.download { display:inline-flex; align-items:center; gap: 8px; text-decoration:none; font-weight: 700;
+               background: var(--accent); color: var(--accent-ink); padding: 10px 16px; border-radius: 10px; margin-left: auto; }
+  a.download:hover { filter: brightness(1.06); }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: .9rem; display:none; }
+  .msg.show { display:block; }
+  .msg.err { background: color-mix(in srgb, var(--err) 12%, transparent); color: var(--err); }
+  .msg.info { background: var(--accent-soft); color: var(--ink); }
+  .history { list-style: none; padding: 0; margin: 14px 0 0; border-top: 1px solid var(--line); }
+  .history li { display:flex; gap: 10px; align-items:center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
+  .history li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history a { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Suara Nusantara</h1>
+  <p>Ubah narasi menjadi suara langsung di browser — pilih bahasa, karakter, dan emosi, lalu unduh sebagai WAV.</p>
+</header>
+
+<main>
+  <section class="card narasi" aria-labelledby="lbl-narasi">
+    <h2 id="lbl-narasi">Narasi</h2>
+    <textarea id="text" placeholder="Tulis atau tempel narasi di sini… Tidak ada batas jumlah karakter.&#10;&#10;Tips: pisahkan bait/paragraf dengan baris kosong agar jedanya lebih natural."></textarea>
+    <div class="toolbar">
+      <button class="ghost" id="btn-sample" type="button">Isi contoh</button>
+      <button class="ghost" id="btn-file" type="button">Buka file .txt</button>
+      <input type="file" id="file" accept=".txt,text/plain" hidden />
+      <button class="ghost" id="btn-clear" type="button">Bersihkan</button>
+      <div class="stats" id="stats" aria-live="polite">0 karakter · 0 kata · ±0 dtk</div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="lbl-set">
+    <h2 id="lbl-set">Pengaturan suara</h2>
+
+    <label class="field" for="lang" style="margin-top:0">Bahasa</label>
+    <select id="lang">
+      <option value="id">Bahasa Indonesia</option>
+      <option value="ms">Bahasa Melayu</option>
+      <option value="en-us">English (US)</option>
+    </select>
+
+    <label class="field" id="lbl-gender">Karakter suara</label>
+    <div class="seg" role="group" aria-labelledby="lbl-gender">
+      <button type="button" class="opt" data-gender="pria" aria-pressed="false"><strong>👨 Pria</strong><small>Suara berat</small></button>
+      <button type="button" class="opt" data-gender="wanita" aria-pressed="true"><strong>👩 Wanita</strong><small>Suara ringan</small></button>
+    </div>
+
+    <label class="field" id="lbl-emo">Emosi / vibe</label>
+    <div class="emos" id="emos" role="group" aria-labelledby="lbl-emo"></div>
+
+    <label class="field" for="speed">Kecepatan</label>
+    <div class="range"><input type="range" id="speed" min="-50" max="50" step="5" value="0" /><output id="speed-v">0%</output></div>
+
+    <label class="field" for="pitch">Nada</label>
+    <div class="range"><input type="range" id="pitch" min="-30" max="30" step="5" value="0" /><output id="pitch-v">0</output></div>
+
+    <button class="primary" id="btn-go" type="button" disabled>⏳ Memuat mesin suara…</button>
+    <div class="hint">Pintasan: Ctrl + Enter · Semua diproses di perangkat Anda</div>
+
+    <div class="progress" id="progress" aria-live="polite">
+      <div class="bar"><div id="bar"></div></div>
+      <div class="row"><span id="prog-text">Menyiapkan…</span><button class="ghost" id="btn-cancel" type="button">Batal</button></div>
+    </div>
+    <div class="msg" id="msg" role="alert"></div>
+  </section>
+
+  <section class="card output" id="output" aria-labelledby="lbl-out">
+    <h2 id="lbl-out">Hasil audio</h2>
+    <audio id="player" controls preload="auto"></audio>
+    <div class="out-row">
+      <div class="meta" id="meta"></div>
+      <a class="download" id="download" href="#" download="suara.wav">⬇️ Unduh WAV</a>
+    </div>
+    <ul class="history" id="history" aria-label="Riwayat sesi ini"></ul>
+  </section>
+</main>
+
+<!-- ================= Mesin suara (berjalan di Web Worker) ================= -->
+<script id="worker-src" type="text/plain">
+const LIB = "https://cdn.jsdelivr.net/npm/@echogarden/espeak-ng-emscripten@0.3.5/espeak-ng.js";
+let es = null, worker = null, cancelled = false;
+
+async function init() {
+  const mod = await import(LIB);
+  es = await mod.default();
+  worker = new es.eSpeakNGWorker();
+}
+const ready = init().then(() => postMessage({ type: "ready" }),
+                          (e) => postMessage({ type: "fatal", error: String(e && e.message || e) }));
+
+function synthOne(text) {
+  const parts = []; let n = 0;
+  worker.synthesize(text, (samples) => {
+    if (samples && samples.length) { parts.push(samples); n += samples.length; }
+    return 0;
+  });
+  const out = new Int16Array(n); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+function trim(s, sr) {
+  const th = 300; let a = 0, b = s.length - 1;
+  while (a < s.length && Math.abs(s[a]) < th) a++;
+  while (b > a && Math.abs(s[b]) < th) b--;
+  if (a >= b) return new Int16Array(0);
+  const keep = Math.round(sr * 0.03);
+  return s.slice(Math.max(0, a - keep), Math.min(s.length, b + keep + 1));
+}
+function fade(s, sr) {
+  const n = Math.min(s.length >> 1, Math.round(sr * 0.008));
+  for (let i = 0; i < n; i++) { const g = i / n; s[i] = s[i] * g; s[s.length - 1 - i] = s[s.length - 1 - i] * g; }
+}
+
+function wav(chunks, total, sr) {
+  const buf = new ArrayBuffer(44 + total * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + total * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, total * 2, true);
+  const pcm = new Int16Array(buf, 44); let o = 0;
+  for (const c of chunks) { if (c.length) pcm.set(c, o); o += c.length; }
+  return buf;
+}
+
+onmessage = async (ev) => {
+  const m = ev.data;
+  if (m.type === "cancel") { cancelled = true; return; }
+  if (m.type !== "synth") return;
+  await ready;
+  if (!worker) return;
+  cancelled = false;
+  try {
+    const { segments, voice } = m;
+    worker.set_voice(voice.lang, voice.lang, voice.gender, 0, voice.variant);
+    worker.set_rate(voice.rate);
+    worker.set_pitch(voice.pitch);
+    worker.set_range(voice.range);
+    worker.set_volume(voice.volume);
+    const sr = worker.get_samplerate();
+    const chunks = [new Int16Array(Math.round(sr * 0.15))]; let total = chunks[0].length;
+    for (let i = 0; i < segments.length; i++) {
+      // beri kesempatan pesan "cancel" diproses
+      if (i % 3 === 0) await new Promise(r => setTimeout(r, 0));
+      if (cancelled) { postMessage({ type: "cancelled" }); return; }
+      let s = trim(synthOne(segments[i].text), sr);
+      if (s.length) { fade(s, sr); chunks.push(s); total += s.length; }
+      const sil = new Int16Array(Math.round(sr * segments[i].pause / 1000));
+      chunks.push(sil); total += sil.length;
+      postMessage({ type: "progress", done: i + 1, total: segments.length });
+    }
+    const tail = new Int16Array(Math.round(sr * 0.3)); chunks.push(tail); total += tail.length;
+    const out = wav(chunks, total, sr);
+    postMessage({ type: "done", wav: out, duration: total / sr, sampleRate: sr }, [out]);
+  } catch (e) {
+    postMessage({ type: "error", error: String(e && e.message || e) });
+  }
+};
+</script>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Preset emosi ----------
+  // rate: % kecepatan, pitch: ±nada, range: lebar intonasi (0-100), volume: %, jeda (ms)
+  const EMOTIONS = [
+    { code: "netral",    label: "Netral",    emoji: "🙂", desc: "Wajar & jelas",             rate: 0,   pitch: 0,   range: 50, volume: 0,   s: 150, l: 350, p: 700 },
+    { code: "ceria",     label: "Ceria",     emoji: "😄", desc: "Riang, cepat, nada tinggi",  rate: 12,  pitch: 14,  range: 85, volume: 5,   s: 100, l: 250, p: 500 },
+    { code: "sedih",     label: "Sedih",     emoji: "😢", desc: "Pelan, berat, lirih",        rate: -25, pitch: -10, range: 15, volume: -20, s: 450, l: 650, p: 1200 },
+    { code: "puitis",    label: "Puitis",    emoji: "🌙", desc: "Mengalun, jeda panjang",     rate: -18, pitch: -3,  range: 75, volume: 0,   s: 500, l: 850, p: 1600 },
+    { code: "tenang",    label: "Tenang",    emoji: "🍃", desc: "Lembut & santai",            rate: -12, pitch: -5,  range: 30, volume: -10, s: 300, l: 500, p: 950 },
+    { code: "semangat",  label: "Semangat",  emoji: "🔥", desc: "Bertenaga & lantang",        rate: 18,  pitch: 8,   range: 95, volume: 15,  s: 80,  l: 220, p: 450 },
+    { code: "misterius", label: "Misterius", emoji: "🕯️", desc: "Rendah, lambat, datar",      rate: -20, pitch: -18, range: 20, volume: -10, s: 550, l: 800, p: 1400 },
+  ];
+  const SAMPLES = {
+    netral: "Selamat datang di Suara Nusantara. Aplikasi ini mengubah tulisan menjadi suara yang jelas dan mudah dipahami.",
+    ceria: "Halo semuanya! Hari ini cerah sekali, yuk kita mulai petualangan seru bersama-sama!",
+    sedih: "Hujan turun perlahan sore itu. Ia duduk sendiri di beranda, menunggu seseorang yang tak akan pernah kembali.",
+    puitis: "Senja turun di pelupuk kota,\nmembawa sisa cahaya yang enggan pulang.\nAngin berbisik pada daun-daun tua,\ntentang rindu yang tak pernah usai.\n\nDan aku menunggu di tepi waktu,\nmenghitung detik seperti butir hujan,\nsampai namamu kembali\nmenjadi pagi.",
+    tenang: "Tarik napas perlahan… tahan sejenak… lalu hembuskan. Biarkan pikiranmu menjadi tenang dan ringan.",
+    semangat: "Ayo bangkit! Tidak ada mimpi yang terlalu tinggi jika kita mau berusaha. Hari ini adalah hari kemenanganmu!",
+    misterius: "Tengah malam itu, pintu tua di ujung lorong berderit pelan. Tak ada seorang pun di sana… atau begitulah yang mereka kira.",
+  };
+  const state = { gender: "wanita", emotion: "netral", busy: false, ready: false };
+
+  $("emos").innerHTML = EMOTIONS.map(e =>
+    `<button type="button" class="opt" data-emo="${e.code}" aria-pressed="false"><strong>${e.emoji} ${e.label}</strong><small>${e.desc}</small></button>`
+  ).join("");
+
+  // ---------- Simpan pengaturan & draf ----------
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* penuh / diblokir */ } },
+  };
+  const saved = store.get("tts-web-settings", {});
+  if (["id", "ms", "en-us"].includes(saved.lang)) $("lang").value = saved.lang;
+  if (["pria", "wanita"].includes(saved.gender)) state.gender = saved.gender;
+  if (EMOTIONS.some(e => e.code === saved.emotion)) state.emotion = saved.emotion;
+  if (saved.speed != null) $("speed").value = saved.speed;
+  if (saved.pitch != null) $("pitch").value = saved.pitch;
+  $("text").value = store.get("tts-web-draft", "");
+  const persist = () => store.set("tts-web-settings", {
+    lang: $("lang").value, gender: state.gender, emotion: state.emotion, speed: $("speed").value, pitch: $("pitch").value,
+  });
+
+  function render() {
+    document.querySelectorAll("[data-gender]").forEach(b => b.setAttribute("aria-pressed", b.dataset.gender === state.gender));
+    document.querySelectorAll("[data-emo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.emo === state.emotion));
+    const s = +$("speed").value, p = +$("pitch").value;
+    $("speed-v").textContent = `${s > 0 ? "+" : ""}${s}%`;
+    $("pitch-v").textContent = `${p > 0 ? "+" : ""}${p}`;
+  }
+  function updateStats() {
+    const t = $("text").value;
+    const words = (t.trim().match(/\S+/g) || []).length;
+    const emo = EMOTIONS.find(e => e.code === state.emotion);
+    const speed = 1 + (+$("speed").value + emo.rate) / 100;
+    const secs = Math.round(words / (2.4 * speed));
+    const dur = secs >= 60 ? `${Math.floor(secs / 60)} mnt ${secs % 60} dtk` : `${secs} dtk`;
+    $("stats").textContent = `${t.length.toLocaleString("id-ID")} karakter · ${words.toLocaleString("id-ID")} kata · ±${dur}`;
+  }
+  let draftTimer;
+  $("text").addEventListener("input", () => {
+    updateStats();
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => store.set("tts-web-draft", $("text").value), 400);
+  });
+  document.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-gender]");
+    if (g) { state.gender = g.dataset.gender; render(); persist(); }
+    const m = e.target.closest("[data-emo]");
+    if (m) { state.emotion = m.dataset.emo; render(); updateStats(); persist(); }
+  });
+  $("lang").addEventListener("change", persist);
+  ["speed", "pitch"].forEach(id => $(id).addEventListener("input", () => { render(); updateStats(); persist(); }));
+
+  $("btn-sample").addEventListener("click", () => { $("text").value = SAMPLES[state.emotion]; $("text").dispatchEvent(new Event("input")); });
+  $("btn-clear").addEventListener("click", () => { $("text").value = ""; $("text").dispatchEvent(new Event("input")); $("text").focus(); });
+  $("btn-file").addEventListener("click", () => $("file").click());
+  $("file").addEventListener("change", async () => {
+    const f = $("file").files[0]; if (!f) return;
+    $("text").value = await f.text(); $("text").dispatchEvent(new Event("input")); $("file").value = "";
+  });
+
+  // ---------- Pemecahan teks (tanpa batas karakter) ----------
+  const SPEAKABLE = /[\p{L}\p{N}]/u;
+  function splitLong(text, limit = 600) {
+    if (text.length <= limit) return [text];
+    for (const re of [/(?<=[.!?…]["'”’)\]]*)\s+/, /(?<=[,;:—–])\s+/, /\s+/]) {
+      const parts = text.split(re).filter(p => p.trim());
+      if (parts.length > 1) {
+        const out = []; let buf = "";
+        for (const p of parts) {
+          if (buf && buf.length + 1 + p.length > limit) { out.push(buf); buf = p; } else buf = buf ? `${buf} ${p}` : p;
+        }
+        if (buf) out.push(buf);
+        return out.flatMap(o => o.length > limit ? splitLong(o, limit) : [o]);
+      }
+    }
+    const out = []; for (let i = 0; i < text.length; i += limit) out.push(text.slice(i, i + limit)); return out;
+  }
+  function buildSegments(text, emo, pauseScale) {
+    const segs = [];
+    const paras = text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").split(/\n\s*\n+/);
+    for (const para of paras) {
+      const lines = para.split("\n").map(l => l.trim().replace(/\s{2,}/g, " ")).filter(l => SPEAKABLE.test(l));
+      lines.forEach((line, li) => {
+        // pisah per kalimat agar jeda antar-kalimat sesuai emosi
+        const sentences = line.split(/(?<=[.!?…]["'”’)\]]*)\s+/).flatMap(s => splitLong(s)).filter(s => SPEAKABLE.test(s));
+        sentences.forEach((s, si) => {
+          const pause = si < sentences.length - 1 ? emo.s : li < lines.length - 1 ? emo.l : emo.p;
+          segs.push({ text: s, pause: Math.round(pause * pauseScale) });
+        });
+      });
+    }
+    if (segs.length) segs[segs.length - 1].pause = 0;
+    return segs;
+  }
+
+  // ---------- Worker ----------
+  const blobUrl = URL.createObjectURL(new Blob([$("worker-src").textContent], { type: "text/javascript" }));
+  let worker = new Worker(blobUrl, { type: "module" });
+  let pending = null;
+
+  function showMsg(text, kind = "err") { $("msg").className = `msg show ${kind}`; $("msg").textContent = text; }
+  function hideMsg() { $("msg").className = "msg"; }
+  function setBusy(b) {
+    state.busy = b;
+    $("btn-go").disabled = b || !state.ready;
+    $("btn-go").textContent = b ? "⏳ Sedang memproses…" : state.ready ? "🔊 Buat Suara" : "⏳ Memuat mesin suara…";
+    $("progress").classList.toggle("show", b);
+    $("btn-cancel").disabled = false;
+  }
+
+  const loadTimer = setTimeout(() => {
+    if (!state.ready) showMsg("Mesin suara belum termuat. Pastikan perangkat terhubung internet saat membuka halaman pertama kali (±25 MB, setelah itu tersimpan di cache browser).", "info");
+  }, 15000);
+
+  worker.onerror = (e) => {
+    showMsg("Mesin suara gagal dimuat: " + (e.message || "periksa koneksi internet, lalu muat ulang halaman."));
+  };
+  worker.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.type === "ready") { clearTimeout(loadTimer); state.ready = true; hideMsg(); setBusy(false); return; }
+    if (m.type === "fatal") { clearTimeout(loadTimer); showMsg("Mesin suara gagal dimuat: " + m.error + ". Periksa koneksi internet lalu muat ulang halaman."); return; }
+    if (!pending) return;
+    if (m.type === "progress") {
+      const pct = Math.round(m.done / m.total * 100);
+      $("bar").style.width = `${Math.max(3, pct)}%`;
+      $("prog-text").textContent = `Membuat suara… kalimat ${m.done.toLocaleString("id-ID")}/${m.total.toLocaleString("id-ID")} (${pct}%)`;
+    } else if (m.type === "done") { pending.resolve(m); pending = null; }
+    else if (m.type === "cancelled") { pending.resolve(null); pending = null; }
+    else if (m.type === "error") { pending.reject(new Error(m.error)); pending = null; }
+  };
+
+  // ---------- Generate ----------
+  async function generate() {
+    if (state.busy || !state.ready) return;
+    const text = $("text").value;
+    if (!text.trim()) { showMsg("Narasi masih kosong. Tulis sesuatu terlebih dahulu."); $("text").focus(); return; }
+    const emo = EMOTIONS.find(e => e.code === state.emotion);
+    const speed = +$("speed").value, pitch = +$("pitch").value;
+    const segments = buildSegments(text, emo, Math.max(0.5, Math.min(1.6, 1 - speed / 150)));
+    if (!segments.length) { showMsg("Narasi tidak berisi kata yang bisa dibacakan."); return; }
+    const male = state.gender === "pria";
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
+    const voice = {
+      lang: $("lang").value,
+      gender: male ? 1 : 2,
+      variant: male ? 3 : 4,
+      rate: clamp(170 * (1 + (emo.rate + speed) / 100), 80, 450),
+      pitch: clamp((male ? 38 : 62) + emo.pitch + pitch, 0, 99),
+      range: clamp(emo.range, 0, 100),
+      volume: clamp(100 * (1 + emo.volume / 100), 10, 200),
+    };
+    hideMsg(); setBusy(true);
+    $("bar").style.width = "0%";
+    $("prog-text").textContent = "Menyiapkan…";
+    const t0 = performance.now();
+    try {
+      const res = await new Promise((resolve, reject) => {
+        pending = { resolve, reject };
+        worker.postMessage({ type: "synth", segments, voice });
+      });
+      if (!res) { showMsg("Pembuatan suara dibatalkan.", "info"); return; }
+      showResult(res, emo, text, ((performance.now() - t0) / 1000).toFixed(1));
+    } catch (e) {
+      showMsg("Gagal membuat suara: " + e.message);
+    } finally { setBusy(false); }
+  }
+
+  function showResult(res, emo, text, took) {
+    const blob = new Blob([res.wav], { type: "audio/wav" });
+    const url = URL.createObjectURL(blob);
+    const d = new Date(), z = (n) => String(n).padStart(2, "0");
+    const name = `tts_${$("lang").value}_${state.gender}_${emo.code}_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.wav`;
+    const setCurrent = () => { $("player").src = url; $("download").href = url; $("download").download = name; };
+    setCurrent();
+    const mins = Math.floor(res.duration / 60), secs = Math.round(res.duration % 60);
+    const durTxt = mins ? `${mins} mnt ${secs} dtk` : `${res.duration.toFixed(1)} dtk`;
+    $("meta").textContent = `Durasi ${durTxt} · ${(blob.size / 1048576).toFixed(2)} MB · WAV 16-bit mono ${res.sampleRate} Hz · dibuat dalam ${took} dtk`;
+    $("output").classList.add("show");
+
+    const li = document.createElement("li");
+    li.innerHTML = `<span></span><button class="ghost" type="button">▶️ Putar</button><a>Unduh</a>`;
+    li.querySelector("span").textContent =
+      `${d.toLocaleTimeString("id-ID")} · ${$("lang").selectedOptions[0].textContent} · ${state.gender} · ${emo.label} · ${durTxt} — “${text.trim().slice(0, 50)}…”`;
+    li.querySelector("button").onclick = () => { setCurrent(); $("player").play().catch(() => {}); };
+    li.querySelector("a").href = url; li.querySelector("a").download = name;
+    $("history").prepend(li);
+    while ($("history").children.length > 10) {
+      const old = $("history").lastElementChild; URL.revokeObjectURL(old.querySelector("a").href); old.remove();
+    }
+    $("output").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("player").play().catch(() => {});
+  }
+
+  $("btn-go").addEventListener("click", generate);
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) generate(); });
+  $("btn-cancel").addEventListener("click", () => {
+    if (!pending) return;
+    $("btn-cancel").disabled = true;
+    $("prog-text").textContent = "Membatalkan…";
+    worker.postMessage({ type: "cancel" });
+  });
+
+  render(); updateStats();
+}
+</script>
+</body>
+</html>
